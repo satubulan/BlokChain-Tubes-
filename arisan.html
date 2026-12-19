@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arisan Digital</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<style>
+:root{
+  --bg:#eef1f6;--surface:#fff;--ink:#17204a;--muted:#5d6788;--line:#d5dbe8;
+  --brand:#1f2f8f;--brand-ink:#fff;--paid:#0f8b8d;--won:#d49a1f;--bad:#b4322f;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1430;--surface:#171e45;--ink:#e8ebfa;--muted:#9aa4cc;--line:#2c366b;
+  --brand:#8ea0ff;--brand-ink:#0f1430;--paid:#3cc6c8;--won:#f0b840;--bad:#ff7d78}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px clamp(16px,4vw,40px);border-bottom:1px solid var(--line);background:var(--surface)}
+h1{font-size:1.35rem;font-weight:800;margin:0;letter-spacing:-.01em}
+h2{font-size:1.05rem;margin:0 0 12px;font-weight:700}
+.wallet{display:flex;gap:10px;align-items:center;font-size:.85rem;color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:20px;padding:20px clamp(16px,4vw,40px);max-width:1180px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+label{display:block;font-size:.8rem;color:var(--muted);margin:10px 0 4px}
+input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{cursor:pointer;border:1px solid var(--brand);background:var(--brand);color:var(--brand-ink);padding:9px 16px;border-radius:6px;font-weight:700}
+button.ghost{background:transparent;color:var(--brand)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.full{width:100%;margin-top:14px}
+.glist{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
+.glist li{padding:8px 10px;border-radius:6px;cursor:pointer;font-size:.85rem;font-family:ui-monospace,Menlo,monospace}
+.glist li:hover,.glist li:focus-visible{background:var(--bg)}
+.muted{color:var(--muted);font-size:.85rem}
+.head{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.ring{flex:0 0 200px}
+.stats{flex:1;min-width:220px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat b{display:block;font-size:1.05rem}
+.stat span{font-size:.78rem;color:var(--muted)}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.78rem;font-weight:700;border:1px solid var(--line)}
+.badge.Active{color:var(--paid);border-color:var(--paid)}
+.badge.Completed{color:var(--won);border-color:var(--won)}
+.badge.Cancelled{color:var(--bad);border-color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted)}
+td.addr{font-family:ui-monospace,Menlo,monospace}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;border:2px solid var(--line)}
+.dot.paid{background:var(--paid);border-color:var(--paid)}
+.dot.won{background:var(--won);border-color:var(--won)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.88rem;max-width:90vw;display:none;z-index:9}
+#toast.err{background:var(--bad);color:#fff}
+.empty{text-align:center;padding:40px 10px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Arisan Digital</h1>
+  <div class="wallet">
+    <span id="net"></span><span id="acct">Dompet belum terhubung</span>
+    <button id="btnConnect">Hubungkan dompet</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="panel">
+      <h2>Alamat factory</h2>
+      <input id="factoryAddr" placeholder="0x… alamat ArisanFactory">
+      <button class="full ghost" id="btnLoadGroups">Muat daftar grup</button>
+    </div>
+
+    <div class="panel">
+      <h2>Grup arisan</h2>
+      <ul class="glist" id="glist"><li class="muted">Belum ada data</li></ul>
+      <label for="manualGroup">Atau buka dengan alamat grup</label>
+      <input id="manualGroup" placeholder="0x…">
+      <button class="full ghost" id="btnOpen">Buka grup</button>
+    </div>
+
+    <div class="panel">
+      <h2>Buat grup baru</h2>
+      <label for="cToken">Alamat token (stablecoin)</label>
+      <input id="cToken" placeholder="0x…">
+      <div class="row">
+        <div><label for="cContrib">Iuran per ronde</label><input id="cContrib" type="number" min="0" step="any" value="10"></div>
+        <div><label for="cMembers">Jumlah anggota</label><input id="cMembers" type="number" min="2" max="50" value="5"></div>
+        <div><label for="cPeriod">Periode (hari)</label><input id="cPeriod" type="number" min="0.05" step="any" value="7"></div>
+        <div><label for="cCollat">Jaminan per anggota</label><input id="cCollat" type="number" min="0" step="any" value="20"></div>
+        <div><label for="cPenalty">Penalti telat (%)</label><input id="cPenalty" type="number" min="0" max="20" step="any" value="5"></div>
+        <div><label for="cJoin">Batas pendaftaran (hari)</label><input id="cJoin" type="number" min="0.05" step="any" value="3"></div>
+      </div>
+      <button class="full" id="btnCreate">Buat grup</button>
+    </div>
+  </section>
+
+  <section id="detail">
+    <div class="panel empty">Pilih grup di sebelah kiri, atau buat grup baru.</div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+const FACTORY_ABI=[
+ "function createGroup(address token,uint256 contributionAmount,uint256 maxMembers,uint256 periodDuration,uint256 collateralAmount,uint256 penaltyBps,uint256 joinWindow) returns (address)",
+ "function totalGroups() view returns (uint256)",
+ "function allGroups(uint256) view returns (address)",
+ "event GroupCreated(address indexed group,address indexed creator,address token)"];
+const GROUP_ABI=[
+ "function token() view returns (address)","function contributionAmount() view returns (uint256)",
+ "function maxMembers() view returns (uint256)","function periodDuration() view returns (uint256)",
+ "function collateralAmount() view returns (uint256)","function penaltyBps() view returns (uint256)",
+ "function joinDeadline() view returns (uint256)","function phase() view returns (uint8)",
+ "function currentRound() view returns (uint256)","function roundStart() view returns (uint256)",
+ "function roundPot() view returns (uint256)","function getMembers() view returns (address[])",
+ "function members(address) view returns (bool joined,bool hasWon,uint256 collateral,uint256 missedCount)",
+ "function claimable(address) view returns (uint256)","function paid(uint256,address) view returns (bool)",
+ "function roundWinner(uint256) view returns (address)",
+ "function join()","function leave()","function contribute()","function drawWinner()",
+ "function claimPayout()","function withdrawCollateral()","function cancelIfNotFilled()","function withdrawIfCancelled()"];
+const ERC20_ABI=["function decimals() view returns (uint8)","function symbol() view returns (string)",
+ "function balanceOf(address) view returns (uint256)","function allowance(address,address) view returns (uint256)",
+ "function approve(address,uint256) returns (bool)"];
+const PHASES=["Open","Active","Completed","Cancelled"];
+const PHASE_ID={Open:"Pendaftaran",Active:"Berjalan",Completed:"Selesai",Cancelled:"Dibatalkan"};
+
+const $=id=>document.getElementById(id);
+let provider,signer,account,factory,G=null;
+
+const short=a=>a.slice(0,6)+"…"+a.slice(-4);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(msg,err){const t=$("toast");t.textContent=msg;t.className=err?"err":"";t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",err?6000:3500)}
+function errMsg(e){return e?.reason||e?.shortMessage||e?.info?.error?.message||e?.message||"Terjadi kesalahan"}
+function fmtTime(ts){return ts?new Date(Number(ts)*1000).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"}):"-"}
+
+try{$("factoryAddr").value=localStorage.getItem("arisan_factory")||""}catch(e){}
+
+async function connect(){
+  if(!window.ethereum){toast("Pasang MetaMask atau dompet lain dulu.",true);return false}
+  try{
+    await window.ethereum.request({method:"eth_requestAccounts"});
+    const SEPOLIA="0xaa36a7";
+    if((await window.ethereum.request({method:"eth_chainId"}))!==SEPOLIA){
+      try{await window.ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:SEPOLIA}]})}
+      catch(e){
+        if(e.code===4902||e.code===-32603){
+          await window.ethereum.request({method:"wallet_addEthereumChain",params:[{chainId:SEPOLIA,chainName:"Sepolia",nativeCurrency:{name:"Sepolia ETH",symbol:"ETH",decimals:18},rpcUrls:["https://ethereum-sepolia-rpc.publicnode.com"],blockExplorerUrls:["https://sepolia.etherscan.io"]}]});
+        }else throw e;
+      }
+    }
+    provider=new ethers.BrowserProvider(window.ethereum);
+    signer=await provider.getSigner();account=await signer.getAddress();
+    const net=await provider.getNetwork();
+    $("acct").textContent=short(account);$("net").textContent="Chain "+net.chainId;
+    $("btnConnect").textContent="Terhubung";
+    window.ethereum.on?.("accountsChanged",()=>location.reload());
+    window.ethereum.on?.("chainChanged",()=>location.reload());
+    return true;
+  }catch(e){toast(errMsg(e),true);return false}
+}
+async function ensure(){return signer||await connect()}
+$("btnConnect").onclick=connect;
+
+async function run(label,fn){
+  if(!await ensure())return;
+  try{toast(label+"…");const tx=await fn();if(tx?.wait)await tx.wait();toast(label+" berhasil");return true}
+  catch(e){toast(errMsg(e),true);return false}
+}
+async function ensureAllowance(amount){
+  const t=new ethers.Contract(G.token,ERC20_ABI,signer);
+  if(await t.allowance(account,G.addr)<amount){
+    toast("Menyetujui token…");
+    await(await t.approve(G.addr,amount)).wait();
+  }
+}
+
+/* ---------- factory & daftar grup ---------- */
+function getFactory(){
+  const a=$("factoryAddr").value.trim();
+  if(!ethers.isAddress(a)){toast("Alamat factory tidak valid.",true);return null}
+  try{localStorage.setItem("arisan_factory",a)}catch(e){}
+  return new ethers.Contract(a,FACTORY_ABI,signer);
+}
+$("btnLoadGroups").onclick=async()=>{
+  if(!await ensure())return;
+  const f=getFactory();if(!f)return;
+  try{
+    const total=Number(await f.totalGroups());
+    const list=$("glist");list.innerHTML="";
+    if(!total){list.innerHTML='<li class="muted">Belum ada grup</li>';return}
+    for(let i=total-1;i>=Math.max(0,total-20);i--){
+      const a=await f.allGroups(i);
+      const li=document.createElement("li");li.tabIndex=0;li.textContent=a;
+      li.onclick=()=>openGroup(a);li.onkeydown=e=>{if(e.key==="Enter")openGroup(a)};
+      list.appendChild(li);
+    }
+  }catch(e){toast(errMsg(e),true)}
+};
+$("btnOpen").onclick=()=>{const a=$("manualGroup").value.trim();ethers.isAddress(a)?openGroup(a):toast("Alamat grup tidak valid.",true)};
+
+$("btnCreate").onclick=async()=>{
+  if(!await ensure())return;
+  const f=getFactory();if(!f)return;
+  const tokenAddr=$("cToken").value.trim();
+  if(!ethers.isAddress(tokenAddr)){toast("Alamat token tidak valid.",true);return}
+  try{
+    const dec=await new ethers.Contract(tokenAddr,ERC20_ABI,signer).decimals();
+    const v=id=>Number($(id).value),day=86400;
+    const contrib=ethers.parseUnits($("cContrib").value,dec);
+    const collat=ethers.parseUnits($("cCollat").value,dec);
+    if(collat<contrib){toast("Jaminan tidak boleh lebih kecil dari iuran.",true);return}
+    const ok=await run("Membuat grup",async()=>{
+      const tx=await f.createGroup(tokenAddr,contrib,v("cMembers"),Math.round(v("cPeriod")*day),collat,Math.round(v("cPenalty")*100),Math.round(v("cJoin")*day));
+      const r=await tx.wait();
+      const ev=r.logs.map(l=>{try{return f.interface.parseLog(l)}catch(e){return null}}).find(x=>x?.name==="GroupCreated");
+      if(ev){$("manualGroup").value=ev.args.group;openGroup(ev.args.group)}
+      return null;
+    });
+    if(ok)$("btnLoadGroups").click();
+  }catch(e){toast(errMsg(e),true)}
+};
+
+/* ---------- detail grup ---------- */
+async function openGroup(addr){
+  if(!await ensure())return;
+  try{
+    const c=new ethers.Contract(addr,GROUP_ABI,signer);
+    const token=await c.token();
+    const t=new ethers.Contract(token,ERC20_ABI,signer);
+    const [dec,sym]=await Promise.all([t.decimals(),t.symbol()]);
+    G={addr,c,token,t,dec:Number(dec),sym};
+    await refresh();
+  }catch(e){toast("Gagal memuat grup: "+errMsg(e),true)}
+}
+
+async function refresh(){
+  const {c,t,dec,sym}=G;
+  const [contrib,max,period,collat,pen,jd,phaseN,round,rs,pot,list,claim,bal]=await Promise.all([
+    c.contributionAmount(),c.maxMembers(),c.periodDuration(),c.collateralAmount(),c.penaltyBps(),
+    c.joinDeadline(),c.phase(),c.currentRound(),c.roundStart(),c.roundPot(),c.getMembers(),
+    c.claimable(account),t.balanceOf(account)]);
+  const phase=PHASES[Number(phaseN)];
+  const rows=await Promise.all(list.map(async m=>{
+    const [info,p]=await Promise.all([c.members(m),c.paid(round,m)]);
+    return {addr:m,won:info.hasWon,paid:p,collat:info.collateral,missed:info.missedCount};
+  }));
+  const me=rows.find(r=>r.addr.toLowerCase()===account.toLowerCase());
+  G.state={contrib,collat,phase,round,max,rows,me,claim};
+  const f=v=>Number(ethers.formatUnits(v,dec)).toLocaleString("id-ID",{maximumFractionDigits:4})+" "+sym;
+  const deadline=phase==="Active"?Number(rs)+Number(period):0;
+  const now=Math.floor(Date.now()/1000);
+  const due=phase==="Active"&&now>=deadline;
+  const allPaid=rows.length>0&&rows.every(r=>r.paid);
+
+  let btns="";
+  if(bal<collat&&!me)btns+=`<button class="ghost" data-a="faucet">Minta 1.000 ${sym} (token uji)</button>`;
+  if(phase==="Open"){
+    if(!me)btns+=`<button data-a="join">Gabung &amp; kunci jaminan ${f(collat)}</button>`;
+    else btns+=`<button class="ghost" data-a="leave">Keluar dari grup</button>`;
+    if(Date.now()/1000>Number(jd))btns+=`<button class="ghost" data-a="cancel">Batalkan grup</button>`;
+  }
+  if(phase==="Active"&&me){
+    if(!me.paid&&!due)btns+=`<button data-a="contribute">Bayar iuran ${f(contrib)}</button>`;
+    if(due||allPaid)btns+=`<button data-a="draw">Undi pemenang ronde ${round}</button>`;
+  }else if(phase==="Active"&&(due||allPaid)){btns+=`<button data-a="draw">Undi pemenang ronde ${round}</button>`}
+  if(claim>0n)btns+=`<button data-a="claim">Ambil hasil arisan ${f(claim)}</button>`;
+  if(phase==="Completed"&&me&&me.collat>0n)btns+=`<button data-a="withdraw">Tarik jaminan ${f(me.collat)}</button>`;
+  if(phase==="Cancelled"&&me&&me.collat>0n)btns+=`<button data-a="refund">Tarik jaminan ${f(me.collat)}</button>`;
+
+  $("detail").innerHTML=`
+  <div class="panel">
+    <div class="head">
+      <div class="ring">${ring(rows,Number(max),phase,Number(round))}</div>
+      <div class="stats">
+        <div class="stat"><span>Status</span><b><span class="badge ${phase}">${PHASE_ID[phase]}</span></b></div>
+        <div class="stat"><span>Iuran per ronde</span><b>${f(contrib)}</b></div>
+        <div class="stat"><span>Pot ronde ini</span><b>${f(pot)}</b></div>
+        <div class="stat"><span>Tenggat ronde</span><b>${phase==="Active"?fmtTime(deadline):phase==="Open"?"Daftar s.d. "+fmtTime(jd):"-"}</b></div>
+        <div class="stat"><span>Penalti telat</span><b>${Number(pen)/100}%</b></div>
+        <div class="stat"><span>Saldo token Anda</span><b>${f(bal)}</b></div>
+      </div>
+    </div>
+    <p class="muted" style="word-break:break-all;margin:14px 0 0">Alamat grup: ${esc(G.addr)}</p>
+    <div class="actions" id="acts">${btns||'<span class="muted">Tidak ada tindakan yang tersedia untuk Anda saat ini.</span>'}</div>
+  </div>
+  <div class="panel">
+    <h2>Anggota (${rows.length}/${max})</h2>
+    ${rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>Anggota</th><th>Ronde ${round}</th><th>Giliran</th><th>Jaminan</th><th>Telat</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td class="addr">${short(r.addr)}${r.addr.toLowerCase()===account.toLowerCase()?" (Anda)":""}</td>
+      <td><span class="dot ${r.paid?"paid":""}"></span>${phase==="Active"?(r.paid?"Sudah bayar":"Belum bayar"):"-"}</td>
+      <td><span class="dot ${r.won?"won":""}"></span>${r.won?"Sudah menang":"Belum"}</td>
+      <td>${f(r.collat)}</td><td>${r.missed}x</td></tr>`).join("")}
+    </tbody></table></div>`:'<div class="empty">Belum ada anggota. Jadilah yang pertama bergabung.</div>'}
+  </div>`;
+  $("acts").onclick=onAction;
+}
+
+function ring(rows,max,phase,round){
+  const R=78,cx=100,cy=100,pts=[];
+  for(let i=0;i<max;i++){
+    const a=-Math.PI/2+2*Math.PI*i/max,x=cx+R*Math.cos(a),y=cy+R*Math.sin(a),r=rows[i];
+    const fill=!r?"none":r.won?"var(--won)":r.paid?"var(--paid)":"none";
+    const stroke=!r?"var(--line)":r.won?"var(--won)":r.paid?"var(--paid)":"var(--muted)";
+    pts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${max>20?5:9}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`);
+  }
+  const mid=phase==="Active"?`${round}/${max}`:phase==="Open"?`${rows.length}/${max}`:"✓";
+  const sub=phase==="Active"?"ronde":phase==="Open"?"anggota":PHASE_ID[phase].toLowerCase();
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="Status anggota arisan"><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--line)" stroke-dasharray="2 6"/>${pts.join("")}
+  <text x="100" y="104" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">${mid}</text>
+  <text x="100" y="124" text-anchor="middle" font-size="11" fill="var(--muted)">${sub}</text></svg>`;
+}
+
+async function onAction(e){
+  const a=e.target.dataset?.a;if(!a||!G)return;
+  const {c,state}=G;
+  const map={
+    join:["Bergabung",async()=>{await ensureAllowance(state.collat);return c.join()}],
+    leave:["Keluar",()=>c.leave()],
+    faucet:["Meminta token uji",()=>new ethers.Contract(G.token,["function faucet()"],signer).faucet()],
+    cancel:["Membatalkan grup",()=>c.cancelIfNotFilled()],
+    contribute:["Membayar iuran",async()=>{await ensureAllowance(state.contrib);return c.contribute()}],
+    draw:["Mengundi pemenang",()=>c.drawWinner()],
+    claim:["Mengambil hasil",()=>c.claimPayout()],
+    withdraw:["Menarik jaminan",()=>c.withdrawCollateral()],
+    refund:["Menarik jaminan",()=>c.withdrawIfCancelled()]};
+  const [label,fn]=map[a];
+  e.target.disabled=true;
+  await run(label,fn);
+  await refresh().catch(err=>toast(errMsg(err),true));
+}
+</script>
+</body>
+</html>
